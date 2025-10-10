@@ -1,6 +1,18 @@
+"""
+openrouter_image_caption_hashtag_latest.py
+
+Requirements:
+    pip install openai requests
+
+Usage:
+    export OPENROUTER_API_KEY="your_openrouter_api_key"
+    python openrouter_image_caption_hashtag_latest.py
+"""
+
 import os
 import json
 import time
+import requests
 from openai import OpenAI
 
 # Initialize OpenRouter client
@@ -67,7 +79,22 @@ def generate_image(prompt):
     except Exception:
         return None
 
-# ============ Step 3: Generate caption + hashtags ============
+# ============ Step 3: Save/replace the image ============
+
+def save_latest_image(url, filename="latest_image.png"):
+    """
+    Downloads the image from URL and replaces the previous one.
+    """
+    if url:
+        resp = requests.get(url)
+        if resp.status_code == 200:
+            with open(filename, "wb") as f:
+                f.write(resp.content)
+            print(f"Saved/updated image: {filename}")
+        else:
+            print(f"Failed to download image: {url}")
+
+# ============ Step 4: Generate caption + hashtags ============
 
 def generate_caption_and_hashtags(prompt):
     system_msg = {
@@ -127,6 +154,10 @@ def main():
         try:
             image_url = generate_image(variation)
             print(f"Image URL: {image_url}")
+
+            # Save/replace the latest image
+            save_latest_image(image_url, "latest_image.png")
+
         except Exception as e:
             print(f"Error generating image: {e}")
             image_url = None
@@ -150,7 +181,8 @@ def main():
     with open("results_openrouter.json", "w", encoding="utf-8") as f:
         json.dump(results, f, ensure_ascii=False, indent=2)
 
-    print("\n✅ Done! Results saved to results_openrouter.json")
+    print("\n✅ Done! Latest image saved as 'latest_image.png'.")
+    print("Results with captions & hashtags saved in 'results_openrouter.json'")
 
 if __name__ == "__main__":
     main()
