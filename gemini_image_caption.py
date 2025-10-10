@@ -1,7 +1,7 @@
 import os
 import json
 import requests
-from google.generativeai import Client
+from google.generativeai import Client  # Correct import
 
 # ================== Initialize Google Generative AI client ==================
 API_KEY = os.getenv("GOOGLE_API_KEY")
@@ -28,8 +28,7 @@ def generate_image(prompt):
         model="models/images-bison-001",
         prompt=prompt
     )
-    # Returns URL of first image
-    return response[0].uri
+    return response[0].uri  # URL of generated image
 
 # ================== Step 3: Download/replace latest image ==================
 def save_latest_image(url, filename="latest_image.png"):
