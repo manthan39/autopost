@@ -1,4 +1,4 @@
-name: Generate Image from Prompt
+name: Generate Single Image
 
 on:
   workflow_dispatch:
@@ -19,11 +19,11 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install requests google-generativeai python-dotenv
+          pip install google-generativeai requests
 
       - name: Run Image Generation
         env:
-          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           python generate_image_artifact.py
 
@@ -33,4 +33,4 @@ jobs:
           name: generated-image
           path: |
             latest_image.png
-            results_gemini.json
+            results.json
