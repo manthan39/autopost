@@ -1,73 +1,54 @@
 import os
-import json
 import time
+import json
+import base64
 import requests
-import google.generativeai as generativeai
+from google import genai
+from google.genai import types
 
 # ================== Configure API Key ==================
-API_KEY = os.getenv("GOOGLE_API_KEY")
+API_KEY = os.getenv("GEMINI_API_KEY")
 if not API_KEY:
-    raise RuntimeError("Please set GOOGLE_API_KEY as an environment variable.")
+    raise RuntimeError("Please set GEMINI_API_KEY in environment variables.")
 
-generativeai.configure(api_key=API_KEY)
+# ================== Helpers ==================
+def convert_image_to_base64(image_bytes):
+    return base64.b64encode(image_bytes).decode("utf-8")
 
-# ================== Step 1: Generate single prompt variation ==================
-def generate_prompt_variation(reference_prompt):
-    response = generativeai.chat(
-        model="models/text-bison-001",
-        messages=[
-            {"author": "system", "content": "Create a single short, creative variation of a prompt for image generation (6-20 words)."},
-            {"author": "user", "content": f"Reference prompt:\n\"{reference_prompt}\"\nCreate 1 unique variation."}
-        ],
-        temperature=0.9
-    )
-    return response.last.strip()
+def convert_base64_to_bytes(data):
+    return base64.b64decode(data)
 
-# ================== Step 2: Generate image and wait ==================
-def generate_image(prompt):
-    print("Generating image...")
-    response = generativeai.generate_image(
-        model="models/images-bison-001",
-        prompt=prompt
-    )
-    # Wait until image is generated
-    image_url = response[0].uri
-    while True:
-        resp = requests.head(image_url)
-        if resp.status_code == 200:
-            break
-        print("Waiting for image generation...")
-        time.sleep(2)
-    return image_url
+# ================== Generate Content ==================
+def generate_content(prompt_text, image_bytes=None, mime_type=None):
+    client = genai.Client(api_key=API_KEY)
+    parts = [types.Part(text=prompt_text)]
+    if image_bytes:
+        parts.append(types.Part(inline_data=types.Blob(
+            mime_type=mime_type or "image/png",
+            data=image_bytes
+        )))
 
-# ================== Step 3: Download image ==================
-def save_image(url, filename="latest_image.png"):
-    resp = requests.get(url)
-    if resp.status_code == 200:
-        with open(filename, "wb") as f:
-            f.write(resp.content)
-        print(f"Saved image as {filename}")
-    else:
-        raise RuntimeError(f"Failed to download image: {url}")
+    contents = [types.Content(parts=parts)]
+    config = types.GenerateContentConfig(response_modalities=["IMAGE", "TEXT"])
 
-# ================== Step 4: Generate caption + hashtags ==================
-def generate_caption_and_hashtags(prompt):
-    response = generativeai.chat(
-        model="models/text-bison-001",
-        messages=[
-            {"author": "system",
-             "content": "Write a short social media caption (<=140 chars) and 5-10 hashtags starting with #. Return valid JSON: {'caption':..., 'hashtags':[...]}."},
-            {"author": "user", "content": f"Create caption and hashtags for this prompt:\n\"{prompt}\""}
-        ],
-        temperature=0.8
-    )
-    text = response.last
-    try:
-        parsed = json.loads(text)
-        parsed["hashtags"] = [h if h.startswith("#") else "#" + h.replace(" ", "") for h in parsed.get("hashtags", [])]
-        return parsed
-    except Exception:
-        return {"caption": text.strip(), "hashtags": ["#image", "#art"]}
+    images = []
+    collected_text = []
+
+    for chunk in client.models.generate_content_stream(model="gemini-2.0-flash-exp", contents=contents, config=config):
+        if not chunk.candidates:
+            continue
+        candidate = chunk.candidates[0]
+        content = candidate.content
+        if not content or not content.parts:
+            continue
+        part = content.parts[0]
+
+        if hasattr(part, "inline_data") and part.inline_data and part.inline_data.data:
+            images.append(convert_image_to_base64(part.inline_data.data))
+        elif hasattr(part, "text") and part.text:
+            collected_text.append(part.text)
+
+    return collected_text, images
 
 # ================== MAIN ==================
 def main():
@@ -75,30 +56,42 @@ def main():
         "A cozy coffee shop interior at golden hour, plants on windowsill, "
         "vintage posters on the walls, warm film-like lighting"
     )
-    print("Reference Prompt:\n", reference_prompt)
 
-    variation = generate_prompt_variation(reference_prompt)
-    print("\nPrompt Variation:\n", variation)
+    # Step 1: Create a single variation prompt
+    variation_instruction = f"Create a single short, creative variation of this prompt (6-20 words):\n\"{reference_prompt}\""
+    collected_text, _ = generate_content(variation_instruction)
+    if collected_text:
+        variation_prompt = collected_text[0]
+    else:
+        variation_prompt = reference_prompt  # fallback
+    print("Prompt Variation:\n", variation_prompt)
 
-    image_url = generate_image(variation)
-    print("Image URL:", image_url)
-    save_image(image_url, "latest_image.png")
+    # Step 2: Generate single image from variation prompt
+    images = []
+    retries = 3
+    for _ in range(retries):
+        _, images = generate_content(variation_prompt)
+        if images:
+            break
+        time.sleep(2)
 
-    ch = generate_caption_and_hashtags(variation)
-    print("Caption:", ch["caption"])
-    print("Hashtags:", ", ".join(ch["hashtags"]))
+    if not images:
+        raise RuntimeError("Failed to generate image after multiple attempts.")
 
+    image_data = images[0]
+    with open("latest_image.png", "wb") as f:
+        f.write(convert_base64_to_bytes(image_data))
+    print("Saved image as latest_image.png")
+
+    # Step 3: Save results JSON
     results = {
-        "variation_prompt": variation,
-        "image_url": image_url,
-        "caption": ch["caption"],
-        "hashtags": ch["hashtags"]
+        "reference_prompt": reference_prompt,
+        "variation_prompt": variation_prompt,
+        "image_file": "latest_image.png"
     }
-
-    with open("results_gemini.json", "w", encoding="utf-8") as f:
+    with open("results.json", "w", encoding="utf-8") as f:
         json.dump(results, f, ensure_ascii=False, indent=2)
-
-    print("\n✅ Done! Image saved and results written.")
+    print("Saved results.json")
 
 if __name__ == "__main__":
     main()
