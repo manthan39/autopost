@@ -3,29 +3,38 @@ import json
 import time
 from openai import OpenAI
 
-# Initialize the OpenAI client
-client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+# Initialize OpenRouter client
+client = OpenAI(
+    base_url="https://openrouter.ai/api/v1",
+    api_key=os.getenv("OPENROUTER_API_KEY")
+)
 
-if not os.getenv("OPENAI_API_KEY"):
-    raise RuntimeError("Please set OPENAI_API_KEY as an environment variable.")
+if not os.getenv("OPENROUTER_API_KEY"):
+    raise RuntimeError("Please set OPENROUTER_API_KEY as an environment variable.")
 
-# ============ Step 1: Generate prompt variations using ChatGPT ============
+# Optional headers for site ranking
+EXTRA_HEADERS = {
+    "HTTP-Referer": "https://your-site.com",
+    "X-Title": "My Image Generation App"
+}
+
+# ============ Step 1: Generate prompt variations ============
 
 def generate_prompt_variations(reference_prompt, n=3):
     system_msg = {
         "role": "system",
-        "content": (
-            "You create short, creative variations of prompts for image generation. "
-            "Each variation must be 6-20 words. Provide them as separate lines."
-        )
+        "content": "You create short, creative variations of prompts for image generation. Each variation must be 6-20 words."
     }
     user_msg = {
         "role": "user",
-        "content": f"Reference prompt:\n\"{reference_prompt}\"\n\nCreate {n} unique variations."
+        "content": [
+            {"type": "text", "text": f"Reference prompt:\n\"{reference_prompt}\"\nCreate {n} unique variations."}
+        ]
     }
 
     response = client.chat.completions.create(
-        model="gpt-4o-mini",
+        extra_headers=EXTRA_HEADERS,
+        model="google/gemini-1.5",
         messages=[system_msg, user_msg],
         temperature=0.9
     )
@@ -34,18 +43,32 @@ def generate_prompt_variations(reference_prompt, n=3):
     variations = [line.strip() for line in text.splitlines() if line.strip()]
     return variations[:n]
 
-# ============ Step 2: Generate images with DALL·E ============
+# ============ Step 2: Generate images ============
 
 def generate_image(prompt):
-    response = client.images.generate(
-        model="gpt-image-1",
-        prompt=prompt,
-        size="1024x1024"
-    )
-    # Returns a URL
-    return response.data[0].url
+    user_msg = {
+        "role": "user",
+        "content": [
+            {"type": "text", "text": prompt}
+        ]
+    }
 
-# ============ Step 3: Create caption + hashtags ============
+    response = client.chat.completions.create(
+        extra_headers=EXTRA_HEADERS,
+        model="google/gemini-2.5-flash-image",
+        messages=[user_msg],
+        temperature=0.9
+    )
+
+    # Extract first generated image URL
+    try:
+        image_url = response.choices[0].message.content[0]['image_url']['url']
+        return image_url
+    except Exception:
+        # fallback if content is just text
+        return None
+
+# ============ Step 3: Generate caption + hashtags ============
 
 def generate_caption_and_hashtags(prompt):
     system_msg = {
@@ -58,11 +81,14 @@ def generate_caption_and_hashtags(prompt):
     }
     user_msg = {
         "role": "user",
-        "content": f"Create caption and hashtags for this prompt:\n\"{prompt}\""
+        "content": [
+            {"type": "text", "text": f"Create caption and hashtags for this prompt:\n\"{prompt}\""}
+        ]
     }
 
     response = client.chat.completions.create(
-        model="gpt-4o-mini",
+        extra_headers=EXTRA_HEADERS,
+        model="google/gemini-1.5",
         messages=[system_msg, user_msg],
         temperature=0.8
     )
@@ -88,13 +114,10 @@ def main():
         "A cozy coffee shop interior at golden hour, plants on windowsill, "
         "vintage posters on the walls, warm film-like lighting"
     )
-
     num_variations = 3
 
-    print("Reference Prompt:")
-    print(reference_prompt)
+    print("Reference Prompt:\n", reference_prompt)
     print("\nGenerating prompt variations...")
-
     variations = generate_prompt_variations(reference_prompt, num_variations)
     results = []
 
@@ -122,13 +145,13 @@ def main():
             "hashtags": ch["hashtags"]
         })
 
-        time.sleep(1)  # polite delay
+        time.sleep(1)
 
-    # Save results to JSON
-    with open("results.json", "w", encoding="utf-8") as f:
+    # Save results
+    with open("results_openrouter.json", "w", encoding="utf-8") as f:
         json.dump(results, f, ensure_ascii=False, indent=2)
 
-    print("\n✅ Done! Results saved to results.json")
+    print("\n✅ Done! Results saved to results_openrouter.json")
 
 if __name__ == "__main__":
     main()
