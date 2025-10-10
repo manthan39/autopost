@@ -34,7 +34,7 @@ def generate_prompt_variations(reference_prompt, n=3):
 
     response = client.chat.completions.create(
         extra_headers=EXTRA_HEADERS,
-        model="google/gemini-1.5",
+        model="gpt-4o-mini",  # ✅ Valid OpenRouter text model
         messages=[system_msg, user_msg],
         temperature=0.9
     )
@@ -55,7 +55,7 @@ def generate_image(prompt):
 
     response = client.chat.completions.create(
         extra_headers=EXTRA_HEADERS,
-        model="google/gemini-2.5-flash-image",
+        model="google/gemini-2.5-flash-image",  # ✅ Valid image model
         messages=[user_msg],
         temperature=0.9
     )
@@ -65,7 +65,6 @@ def generate_image(prompt):
         image_url = response.choices[0].message.content[0]['image_url']['url']
         return image_url
     except Exception:
-        # fallback if content is just text
         return None
 
 # ============ Step 3: Generate caption + hashtags ============
@@ -88,7 +87,7 @@ def generate_caption_and_hashtags(prompt):
 
     response = client.chat.completions.create(
         extra_headers=EXTRA_HEADERS,
-        model="google/gemini-1.5",
+        model="gpt-4o-mini",  # ✅ Text model
         messages=[system_msg, user_msg],
         temperature=0.8
     )
