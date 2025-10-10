@@ -14,8 +14,8 @@ if not HF_API_KEY:
 HEADERS = {"Authorization": f"Bearer {HF_API_KEY}"}
 
 # Default models (you can replace these)
-TEXT_GEN_MODEL = "google/flan-t5-large"       # strong instruction-following model
-IMAGE_MODEL = "stabilityai/stable-diffusion-2" # text->image model (via HF Inference)
+TEXT_GEN_MODEL = "mistralai/Mixtral-8x7B-Instruct-v0.1"
+IMAGE_MODEL = "stabilityai/stable-diffusion-2"
 
 # ----- Helpers for calling Hugging Face Inference API -----
 
