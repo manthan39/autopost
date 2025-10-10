@@ -1,12 +1,12 @@
-name: Generate Captions & Images
+name: OpenRouter Image & Caption Workflow
 
 on:
-  workflow_dispatch:
+  workflow_dispatch:   # Allows manual trigger
 
 jobs:
   generate-content:
     runs-on: ubuntu-latest
-    environment: test  # Make sure this matches your environment name
+    environment: test   # Make sure your environment contains OPENROUTER_API_KEY
 
     steps:
       - name: Checkout Repository
@@ -22,8 +22,8 @@ jobs:
           pip install --upgrade pip
           pip install openai
 
-      - name: Run Script
+      - name: Run OpenRouter Script
         env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}   # Make sure this secret exists in your "test" environment
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: |
-          python hf_image_caption_hashtag.py
+          python openrouter_image_caption_hashtag.py
