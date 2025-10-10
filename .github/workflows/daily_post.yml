@@ -26,7 +26,7 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
-          python your_script_name.py
+          python gemini_image_caption_client.py
 
       - name: Upload Generated Artifacts
         uses: actions/upload-artifact@v4
