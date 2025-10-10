@@ -1,14 +1,3 @@
-"""
-openai_image_caption_hashtag_v1.py
-
-Requirements:
-    pip install openai
-
-Usage:
-    export OPENAI_API_KEY="your_openai_api_key"
-    python openai_image_caption_hashtag_v1.py
-"""
-
 import os
 import json
 import time
