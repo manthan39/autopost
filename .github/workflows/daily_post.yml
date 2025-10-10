@@ -1,57 +1,35 @@
-name: Run Streamlit Gemini AI with Dynamic Summary
+name: Generate Image from Prompt
 
 on:
   workflow_dispatch:
 
 jobs:
-  run-streamlit:
+  generate-image:
     runs-on: ubuntu-latest
-    environment: test  # Make sure GEMINI_API_KEY is set here
-
     steps:
-      - name: Checkout repository
+      - name: Checkout repo
         uses: actions/checkout@v3
 
       - name: Set up Python
         uses: actions/setup-python@v4
         with:
-          python-version: '3.11'
+          python-version: "3.11"
 
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install streamlit python-dotenv requests google-api-python-client
+          pip install requests google-generativeai python-dotenv
 
-      - name: Run Streamlit Script
+      - name: Run Image Generation
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
         run: |
-          python gemini_image_caption_client.py
+          python generate_image_artifact.py
 
-      - name: Upload Generated Artifacts
-        uses: actions/upload-artifact@v4
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v3
         with:
-          name: gemini-chat-images
+          name: generated-image
           path: |
-            *.png
-            *.jpg
+            latest_image.png
             results_gemini.json
-
-      - name: Display Generated Images & JSON in Summary
-        run: |
-          echo "## Generated Images" >> $GITHUB_STEP_SUMMARY
-
-          # Sort images by creation time
-          for img in $(ls -1t *.png *.jpg 2>/dev/null); do
-            if [ -f "$img" ]; then
-              echo "![${img}](./$img)" >> $GITHUB_STEP_SUMMARY
-            fi
-          done
-
-          # Display JSON results
-          if [ -f results_gemini.json ]; then
-            echo "## Generated JSON Results" >> $GITHUB_STEP_SUMMARY
-            echo '```json' >> $GITHUB_STEP_SUMMARY
-            cat results_gemini.json >> $GITHUB_STEP_SUMMARY
-            echo '```' >> $GITHUB_STEP_SUMMARY
-          fi
