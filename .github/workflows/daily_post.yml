@@ -20,13 +20,13 @@ jobs:
       - name: Install Dependencies
         run: |
           pip install --upgrade pip
-          pip install google-ai-generativelanguage requests
+          pip install google-generativeai requests
 
       - name: Run Gemini Script
         env:
           GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
         run: |
-          python gemini_image_caption.py
+          python gemini_image_caption_client.py
 
       - name: Upload Latest Image as Artifact
         uses: actions/upload-artifact@v4
