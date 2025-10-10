@@ -3,7 +3,7 @@ import json
 import requests
 from google.generativeai import Client
 
-# Initialize Google Generative AI client
+# ================== Initialize Google Generative AI client ==================
 API_KEY = os.getenv("GOOGLE_API_KEY")
 if not API_KEY:
     raise RuntimeError("Please set GOOGLE_API_KEY as an environment variable.")
