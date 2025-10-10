@@ -1,62 +1,40 @@
-"""
-openrouter_image_caption_hashtag_latest.py
-
-Requirements:
-    pip install openai requests
-
-Usage:
-    export OPENROUTER_API_KEY="your_openrouter_api_key"
-    python openrouter_image_caption_hashtag_latest.py
-"""
-
 import os
 import json
-import time
 import requests
 from openai import OpenAI
 
-# Initialize OpenRouter client
+# Initialize Google Gemini client
 client = OpenAI(
-    base_url="https://openrouter.ai/api/v1",
-    api_key=os.getenv("OPENROUTER_API_KEY")
+    base_url="https://gemini.googleapis.com/v1",  # replace with actual Gemini endpoint if needed
+    api_key=os.getenv("GOOGLE_API_KEY")
 )
 
-if not os.getenv("OPENROUTER_API_KEY"):
-    raise RuntimeError("Please set OPENROUTER_API_KEY as an environment variable.")
+if not os.getenv("GOOGLE_API_KEY"):
+    raise RuntimeError("Please set GOOGLE_API_KEY as an environment variable.")
 
-# Optional headers for site ranking
-EXTRA_HEADERS = {
-    "HTTP-Referer": "https://your-site.com",
-    "X-Title": "My Image Generation App"
-}
-
-# ============ Step 1: Generate prompt variations ============
-
-def generate_prompt_variations(reference_prompt, n=3):
+# ============ Step 1: Generate single prompt variation ============
+def generate_prompt_variation(reference_prompt):
     system_msg = {
         "role": "system",
-        "content": "You create short, creative variations of prompts for image generation. Each variation must be 6-20 words."
+        "content": "You create a single short, creative variation of a prompt for image generation (6-20 words)."
     }
     user_msg = {
         "role": "user",
         "content": [
-            {"type": "text", "text": f"Reference prompt:\n\"{reference_prompt}\"\nCreate {n} unique variations."}
+            {"type": "text", "text": f"Reference prompt:\n\"{reference_prompt}\"\nCreate 1 unique variation."}
         ]
     }
 
     response = client.chat.completions.create(
-        extra_headers=EXTRA_HEADERS,
-        model="gpt-4o-mini",  # ✅ Valid OpenRouter text model
+        model="gemini-1.5-chat",  # text generation
         messages=[system_msg, user_msg],
         temperature=0.9
     )
 
-    text = response.choices[0].message.content
-    variations = [line.strip() for line in text.splitlines() if line.strip()]
-    return variations[:n]
+    text = response.choices[0].message.content.strip()
+    return text
 
-# ============ Step 2: Generate images ============
-
+# ============ Step 2: Generate image ============
 def generate_image(prompt):
     user_msg = {
         "role": "user",
@@ -66,13 +44,11 @@ def generate_image(prompt):
     }
 
     response = client.chat.completions.create(
-        extra_headers=EXTRA_HEADERS,
-        model="google/gemini-2.5-flash-image",  # ✅ Valid image model
+        model="gemini-2.5-flash-image",  # image generation
         messages=[user_msg],
         temperature=0.9
     )
 
-    # Extract first generated image URL
     try:
         image_url = response.choices[0].message.content[0]['image_url']['url']
         return image_url
@@ -80,11 +56,7 @@ def generate_image(prompt):
         return None
 
 # ============ Step 3: Save/replace the image ============
-
 def save_latest_image(url, filename="latest_image.png"):
-    """
-    Downloads the image from URL and replaces the previous one.
-    """
     if url:
         resp = requests.get(url)
         if resp.status_code == 200:
@@ -95,14 +67,12 @@ def save_latest_image(url, filename="latest_image.png"):
             print(f"Failed to download image: {url}")
 
 # ============ Step 4: Generate caption + hashtags ============
-
 def generate_caption_and_hashtags(prompt):
     system_msg = {
         "role": "system",
         "content": (
-            "You write short social media captions and hashtags. "
-            "Return valid JSON with keys: caption, hashtags. "
-            "Caption <= 140 characters. Hashtags = 5 to 10 items, each starting with #."
+            "Write a short social media caption (<=140 chars) and 5-10 hashtags starting with #. "
+            "Return valid JSON: {'caption':..., 'hashtags':[...]}."
         )
     }
     user_msg = {
@@ -113,8 +83,7 @@ def generate_caption_and_hashtags(prompt):
     }
 
     response = client.chat.completions.create(
-        extra_headers=EXTRA_HEADERS,
-        model="gpt-4o-mini",  # ✅ Text model
+        model="gemini-1.5-chat",
         messages=[system_msg, user_msg],
         temperature=0.8
     )
@@ -128,61 +97,45 @@ def generate_caption_and_hashtags(prompt):
         ]
         return data
     except:
-        return {
-            "caption": raw,
-            "hashtags": ["#image", "#art"]
-        }
+        return {"caption": raw, "hashtags": ["#image", "#art"]}
 
 # ============ MAIN EXECUTION ============
-
 def main():
     reference_prompt = (
         "A cozy coffee shop interior at golden hour, plants on windowsill, "
         "vintage posters on the walls, warm film-like lighting"
     )
-    num_variations = 3
 
     print("Reference Prompt:\n", reference_prompt)
-    print("\nGenerating prompt variations...")
-    variations = generate_prompt_variations(reference_prompt, num_variations)
-    results = []
 
-    for i, variation in enumerate(variations, start=1):
-        print(f"\nVariation {i}: {variation}")
+    # 1 prompt variation
+    variation = generate_prompt_variation(reference_prompt)
+    print("\nPrompt Variation:\n", variation)
 
-        # Generate image
-        try:
-            image_url = generate_image(variation)
-            print(f"Image URL: {image_url}")
+    # Generate image
+    image_url = generate_image(variation)
+    print("Image URL:", image_url)
 
-            # Save/replace the latest image
-            save_latest_image(image_url, "latest_image.png")
+    save_latest_image(image_url, "latest_image.png")
 
-        except Exception as e:
-            print(f"Error generating image: {e}")
-            image_url = None
-
-        # Generate caption + hashtags
-        ch = generate_caption_and_hashtags(variation)
-        print("Caption:", ch["caption"])
-        print("Hashtags:", ", ".join(ch["hashtags"]))
-
-        results.append({
-            "variation_index": i,
-            "variation_prompt": variation,
-            "image_url": image_url,
-            "caption": ch["caption"],
-            "hashtags": ch["hashtags"]
-        })
-
-        time.sleep(1)
+    # Generate caption + hashtags
+    ch = generate_caption_and_hashtags(variation)
+    print("Caption:", ch["caption"])
+    print("Hashtags:", ", ".join(ch["hashtags"]))
 
     # Save results
-    with open("results_openrouter.json", "w", encoding="utf-8") as f:
+    results = {
+        "variation_prompt": variation,
+        "image_url": image_url,
+        "caption": ch["caption"],
+        "hashtags": ch["hashtags"]
+    }
+
+    with open("results_gemini.json", "w", encoding="utf-8") as f:
         json.dump(results, f, ensure_ascii=False, indent=2)
 
     print("\n✅ Done! Latest image saved as 'latest_image.png'.")
-    print("Results with captions & hashtags saved in 'results_openrouter.json'")
+    print("Results saved in 'results_gemini.json'.")
 
 if __name__ == "__main__":
     main()
