@@ -20,7 +20,7 @@ jobs:
       - name: Install Dependencies
         run: |
           pip install --upgrade pip
-          pip install openai
+          pip install openai requests   # ✅ Install requests here
 
       - name: Run OpenRouter Script
         env:
