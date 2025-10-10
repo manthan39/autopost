@@ -6,11 +6,11 @@ on:
 jobs:
   generate-content:
     runs-on: ubuntu-latest
-    environment: test   # Use your environment name here
+    environment: test  # Make sure this matches your environment name
 
     steps:
       - name: Checkout Repository
-      - uses: actions/checkout@v3
+        uses: actions/checkout@v3
 
       - name: Set up Python
         uses: actions/setup-python@v4
@@ -24,6 +24,6 @@ jobs:
 
       - name: Run Script
         env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}   # Make sure this secret exists in your "test" environment
         run: |
           python hf_image_caption_hashtag.py
