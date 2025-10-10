@@ -1,15 +1,15 @@
-name: Google Gemini Image & Caption Workflow
+name: Run Streamlit Gemini AI
 
 on:
-  workflow_dispatch:  # Manual trigger
+  workflow_dispatch:  # manual trigger
 
 jobs:
-  generate-content:
+  run-streamlit:
     runs-on: ubuntu-latest
-    environment: test  # Ensure GOOGLE_API_KEY is added to this environment
+    environment: test  # Ensure GEMINI_API_KEY is set in this environment
 
     steps:
-      - name: Checkout Repository
+      - name: Checkout repository
         uses: actions/checkout@v3
 
       - name: Set up Python
@@ -17,19 +17,26 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install Dependencies
+      - name: Install dependencies
         run: |
-          pip install --upgrade pip
-          pip install google-generativeai requests
+          python -m pip install --upgrade pip
+          pip install streamlit python-dotenv requests google-api-python-client
 
-      - name: Run Gemini Script
+      - name: Run Streamlit Script
         env:
-          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
-          python gemini_image_caption_client.py
+          # Optional: run in headless mode for GitHub Actions
+          streamlit run gemini_image_caption_client.py --server.headless true &
 
-      - name: Upload Latest Image as Artifact
+      - name: Wait for script to run
+        run: sleep 10  # adjust time if needed
+
+      - name: Upload generated images/artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: latest-image
-          path: latest_image.png
+          name: gemini-chat-images
+          path: |
+            *.png
+            *.jpg
+            results_gemini.json
