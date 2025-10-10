@@ -6,7 +6,7 @@ on:
 jobs:
   generate-content:
     runs-on: ubuntu-latest
-    environment: test  # Make sure your environment has GOOGLE_API_KEY
+    environment: test  # Ensure GOOGLE_API_KEY is added to this environment
 
     steps:
       - name: Checkout Repository
@@ -20,7 +20,7 @@ jobs:
       - name: Install Dependencies
         run: |
           pip install --upgrade pip
-          pip install openai requests
+          pip install google-ai-generativelanguage requests
 
       - name: Run Gemini Script
         env:
