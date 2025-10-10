@@ -1,18 +1,18 @@
 import os
 import json
 import requests
-from google.generativeai import Client  # Correct import
+import google.generativeai as generativeai  # Correct usage
 
-# ================== Initialize Google Generative AI client ==================
+# ================== Configure API Key ==================
 API_KEY = os.getenv("GOOGLE_API_KEY")
 if not API_KEY:
     raise RuntimeError("Please set GOOGLE_API_KEY as an environment variable.")
 
-client = Client(api_key=API_KEY)
+generativeai.configure(api_key=API_KEY)
 
 # ================== Step 1: Generate single prompt variation ==================
 def generate_prompt_variation(reference_prompt):
-    response = client.chat(
+    response = generativeai.chat(
         model="models/text-bison-001",
         messages=[
             {"author": "system", "content": "Create a single short, creative variation of a prompt for image generation (6-20 words)."},
@@ -24,7 +24,7 @@ def generate_prompt_variation(reference_prompt):
 
 # ================== Step 2: Generate image ==================
 def generate_image(prompt):
-    response = client.generate_image(
+    response = generativeai.generate_image(
         model="models/images-bison-001",
         prompt=prompt
     )
@@ -42,7 +42,7 @@ def save_latest_image(url, filename="latest_image.png"):
 
 # ================== Step 4: Generate caption + hashtags ==================
 def generate_caption_and_hashtags(prompt):
-    response = client.chat(
+    response = generativeai.chat(
         model="models/text-bison-001",
         messages=[
             {"author": "system",
