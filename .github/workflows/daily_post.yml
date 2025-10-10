@@ -6,6 +6,7 @@ on:
 jobs:
   generate-content:
     runs-on: ubuntu-latest
+    environment: test
 
     steps:
       - name: Checkout Repository
