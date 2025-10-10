@@ -1,105 +1,109 @@
 import os
 import json
 import requests
-from openai import OpenAI
+import time
 
-# Initialize Google Gemini client
-client = OpenAI(
-    base_url="https://gemini.googleapis.com/v1",  # replace with actual Gemini endpoint if needed
-    api_key=os.getenv("GOOGLE_API_KEY")
-)
-
-if not os.getenv("GOOGLE_API_KEY"):
+GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
+if not GOOGLE_API_KEY:
     raise RuntimeError("Please set GOOGLE_API_KEY as an environment variable.")
 
-# ============ Step 1: Generate single prompt variation ============
+HEADERS = {
+    "Authorization": f"Bearer {GOOGLE_API_KEY}",
+    "Content-Type": "application/json"
+}
+
+# ================== Step 1: Generate prompt variation ==================
 def generate_prompt_variation(reference_prompt):
-    system_msg = {
-        "role": "system",
-        "content": "You create a single short, creative variation of a prompt for image generation (6-20 words)."
-    }
-    user_msg = {
-        "role": "user",
-        "content": [
-            {"type": "text", "text": f"Reference prompt:\n\"{reference_prompt}\"\nCreate 1 unique variation."}
-        ]
-    }
+    url = "https://gemini.googleapis.com/v1beta/models/gemini-1.5-chat:generateMessage"
 
-    response = client.chat.completions.create(
-        model="gemini-1.5-chat",  # text generation
-        messages=[system_msg, user_msg],
-        temperature=0.9
-    )
-
-    text = response.choices[0].message.content.strip()
-    return text
-
-# ============ Step 2: Generate image ============
-def generate_image(prompt):
-    user_msg = {
-        "role": "user",
-        "content": [
-            {"type": "text", "text": prompt}
-        ]
+    payload = {
+        "prompt": [
+            {
+                "role": "system",
+                "content": "Create a single short, creative variation of a prompt for image generation (6-20 words)."
+            },
+            {
+                "role": "user",
+                "content": f"Reference prompt:\n\"{reference_prompt}\"\nCreate 1 unique variation."
+            }
+        ],
+        "temperature": 0.9,
+        "maxOutputTokens": 200
     }
 
-    response = client.chat.completions.create(
-        model="gemini-2.5-flash-image",  # image generation
-        messages=[user_msg],
-        temperature=0.9
-    )
+    resp = requests.post(url, headers=HEADERS, json=payload)
+    resp.raise_for_status()
+    data = resp.json()
 
+    # Extract text output (depends on Gemini response format)
     try:
-        image_url = response.choices[0].message.content[0]['image_url']['url']
+        text = data["candidates"][0]["content"][0]["text"]
+        return text.strip()
+    except Exception:
+        raise RuntimeError("Failed to extract prompt variation from Gemini response.")
+
+# ================== Step 2: Generate image ==================
+def generate_image(prompt):
+    url = "https://gemini.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateMessage"
+
+    payload = {
+        "prompt": [
+            {"role": "user", "content": prompt}
+        ],
+        "temperature": 0.9,
+        "maxOutputTokens": 1024
+    }
+
+    resp = requests.post(url, headers=HEADERS, json=payload)
+    resp.raise_for_status()
+    data = resp.json()
+
+    # Extract first image URL
+    try:
+        image_url = data["candidates"][0]["content"][0]["image_url"]["url"]
         return image_url
     except Exception:
-        return None
+        raise RuntimeError("Failed to extract image URL from Gemini response.")
 
-# ============ Step 3: Save/replace the image ============
+# ================== Step 3: Download/replace latest image ==================
 def save_latest_image(url, filename="latest_image.png"):
-    if url:
-        resp = requests.get(url)
-        if resp.status_code == 200:
-            with open(filename, "wb") as f:
-                f.write(resp.content)
-            print(f"Saved/updated image: {filename}")
-        else:
-            print(f"Failed to download image: {url}")
+    resp = requests.get(url)
+    if resp.status_code == 200:
+        with open(filename, "wb") as f:
+            f.write(resp.content)
+        print(f"Saved/updated image: {filename}")
+    else:
+        raise RuntimeError(f"Failed to download image: {url}")
 
-# ============ Step 4: Generate caption + hashtags ============
+# ================== Step 4: Generate caption + hashtags ==================
 def generate_caption_and_hashtags(prompt):
-    system_msg = {
-        "role": "system",
-        "content": (
-            "Write a short social media caption (<=140 chars) and 5-10 hashtags starting with #. "
-            "Return valid JSON: {'caption':..., 'hashtags':[...]}."
-        )
-    }
-    user_msg = {
-        "role": "user",
-        "content": [
-            {"type": "text", "text": f"Create caption and hashtags for this prompt:\n\"{prompt}\""}
-        ]
+    url = "https://gemini.googleapis.com/v1beta/models/gemini-1.5-chat:generateMessage"
+
+    payload = {
+        "prompt": [
+            {"role": "system",
+             "content": "Write a short social media caption (<=140 chars) and 5-10 hashtags starting with #. "
+                        "Return valid JSON: {'caption':..., 'hashtags':[...]}."},
+            {"role": "user",
+             "content": f"Create caption and hashtags for this prompt:\n\"{prompt}\""}
+        ],
+        "temperature": 0.8,
+        "maxOutputTokens": 200
     }
 
-    response = client.chat.completions.create(
-        model="gemini-1.5-chat",
-        messages=[system_msg, user_msg],
-        temperature=0.8
-    )
+    resp = requests.post(url, headers=HEADERS, json=payload)
+    resp.raise_for_status()
+    data = resp.json()
 
-    raw = response.choices[0].message.content.strip()
     try:
-        data = json.loads(raw)
-        data["hashtags"] = [
-            h if h.startswith("#") else "#" + h.replace(" ", "")
-            for h in data.get("hashtags", [])
-        ]
-        return data
-    except:
-        return {"caption": raw, "hashtags": ["#image", "#art"]}
+        text = data["candidates"][0]["content"][0]["text"]
+        parsed = json.loads(text)
+        parsed["hashtags"] = [h if h.startswith("#") else "#" + h.replace(" ", "") for h in parsed.get("hashtags", [])]
+        return parsed
+    except Exception:
+        return {"caption": text.strip(), "hashtags": ["#image", "#art"]}
 
-# ============ MAIN EXECUTION ============
+# ================== MAIN EXECUTION ==================
 def main():
     reference_prompt = (
         "A cozy coffee shop interior at golden hour, plants on windowsill, "
@@ -115,7 +119,6 @@ def main():
     # Generate image
     image_url = generate_image(variation)
     print("Image URL:", image_url)
-
     save_latest_image(image_url, "latest_image.png")
 
     # Generate caption + hashtags
