@@ -1,12 +1,12 @@
-name: Run Streamlit Gemini AI
+name: Run Streamlit Gemini AI with Dynamic Summary
 
 on:
-  workflow_dispatch:  # manual trigger
+  workflow_dispatch:
 
 jobs:
   run-streamlit:
     runs-on: ubuntu-latest
-    environment: test  # Ensure GEMINI_API_KEY is set in this environment
+    environment: test  # Make sure GEMINI_API_KEY is set here
 
     steps:
       - name: Checkout repository
@@ -26,13 +26,9 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
-          # Optional: run in headless mode for GitHub Actions
-          streamlit run gemini_image_caption_client.py --server.headless true &
+          python your_script_name.py
 
-      - name: Wait for script to run
-        run: sleep 10  # adjust time if needed
-
-      - name: Upload generated images/artifacts
+      - name: Upload Generated Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: gemini-chat-images
@@ -40,3 +36,22 @@ jobs:
             *.png
             *.jpg
             results_gemini.json
+
+      - name: Display Generated Images & JSON in Summary
+        run: |
+          echo "## Generated Images" >> $GITHUB_STEP_SUMMARY
+
+          # Sort images by creation time
+          for img in $(ls -1t *.png *.jpg 2>/dev/null); do
+            if [ -f "$img" ]; then
+              echo "![${img}](./$img)" >> $GITHUB_STEP_SUMMARY
+            fi
+          done
+
+          # Display JSON results
+          if [ -f results_gemini.json ]; then
+            echo "## Generated JSON Results" >> $GITHUB_STEP_SUMMARY
+            echo '```json' >> $GITHUB_STEP_SUMMARY
+            cat results_gemini.json >> $GITHUB_STEP_SUMMARY
+            echo '```' >> $GITHUB_STEP_SUMMARY
+          fi
